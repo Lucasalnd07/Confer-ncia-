@@ -1,0 +1,186 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidLabelDay(data, userId, dateKey) {
+      return data.keys().hasAll(['ownerId', 'dateKey', 'totalLabels', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dateKey', 'totalLabels', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.dateKey is string
+        && isValidDateKey(data.dateKey)
+        && data.dateKey == dateKey
+        && data.totalLabels is int
+        && data.totalLabels >= 0
+        && data.totalLabels <= 9999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLabelEntry(data, userId, dateKey) {
+      return data.keys().hasAll([
+          'ownerId',
+          'dateKey',
+          'orderIndex',
+          'cargaNumber',
+          'loja',
+          'setor',
+          'empresa',
+          'labelTimestamp',
+          'notes',
+          'hasLocalPhoto',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'dateKey',
+          'orderIndex',
+          'cargaNumber',
+          'loja',
+          'setor',
+          'empresa',
+          'labelTimestamp',
+          'notes',
+          'hasLocalPhoto',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.dateKey is string
+        && isValidDateKey(data.dateKey)
+        && data.dateKey == dateKey
+        && data.orderIndex is int
+        && data.orderIndex >= 1
+        && data.orderIndex <= 9999
+        && data.cargaNumber is string
+        && data.cargaNumber.size() >= 1
+        && data.cargaNumber.size() <= 40
+        && data.loja is string
+        && data.loja.size() <= 80
+        && data.setor is string
+        && data.setor.size() <= 80
+        && data.empresa is string
+        && data.empresa.size() <= 100
+        && data.labelTimestamp is string
+        && data.labelTimestamp.size() <= 40
+        && data.notes is string
+        && data.notes.size() <= 240
+        && data.hasLocalPhoto is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidParentDay(userId, dateKey) {
+      return (
+        exists(/databases/$(database)/documents/users/$(userId)/labelDays/$(dateKey)) &&
+        get(/databases/$(database)/documents/users/$(userId)/labelDays/$(dateKey)).data.ownerId == userId
+      ) || (
+        existsAfter(/databases/$(database)/documents/users/$(userId)/labelDays/$(dateKey)) &&
+        getAfter(/databases/$(database)/documents/users/$(userId)/labelDays/$(dateKey)).data.ownerId == userId
+      );
+    }
+
+    match /users/{userId}/labelDays/{dateKey} {
+      allow get: if isOwner(userId) && isValidDateKey(dateKey) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+      allow create: if isOwner(userId)
+        && isValidDateKey(dateKey)
+        && isValidLabelDay(incoming(), userId, dateKey)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidDateKey(dateKey)
+        && isValidLabelDay(incoming(), userId, dateKey)
+        && incoming().ownerId == existing().ownerId
+        && incoming().dateKey == existing().dateKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['totalLabels', 'updatedAt']);
+
+      allow delete: if isOwner(userId)
+        && isValidDateKey(dateKey)
+        && existing().ownerId == request.auth.uid;
+
+      match /labels/{labelId} {
+        allow get: if isOwner(userId) && isValidDateKey(dateKey) && isValidId(labelId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && isValidDateKey(dateKey) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidDateKey(dateKey)
+          && isValidId(labelId)
+          && isValidLabelEntry(incoming(), userId, dateKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentDay(userId, dateKey);
+
+        allow update: if isOwner(userId)
+          && isValidDateKey(dateKey)
+          && isValidId(labelId)
+          && isValidLabelEntry(incoming(), userId, dateKey)
+          && incoming().ownerId == existing().ownerId
+          && incoming().dateKey == existing().dateKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && hasValidParentDay(userId, dateKey)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['orderIndex', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'cargaNumber',
+              'loja',
+              'setor',
+              'empresa',
+              'labelTimestamp',
+              'notes',
+              'hasLocalPhoto',
+              'orderIndex',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isOwner(userId)
+          && isValidDateKey(dateKey)
+          && isValidId(labelId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

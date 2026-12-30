@@ -1,0 +1,6 @@
+{
+  "name": "ConfereCarga — Conferência de Etiquetas",
+  "description": "Aplicativo de conferência de etiquetas por data com leitura inteligente por foto e exportação de relatório em imagem para WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "LabelDay": {
+      "title": "LabelDay",
+      "description": "Resumo diário da conferência de etiquetas agrupado por data.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do usuário autenticado proprietário do registro.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Data da conferência no formato YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "totalLabels": {
+          "type": "integer",
+          "description": "Quantidade total de etiquetas salvas nessa data."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo de criação no servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo da última atualização no servidor."
+        }
+      },
+      "required": ["ownerId", "dateKey", "totalLabels", "createdAt", "updatedAt"]
+    },
+    "LabelEntry": {
+      "title": "LabelEntry",
+      "description": "Registro individual de uma etiqueta conferida em uma data específica.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do usuário proprietário.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Data no formato YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "orderIndex": {
+          "type": "integer",
+          "description": "Posição ordinal da etiqueta (1, 2, 3...) na conferência do dia."
+        },
+        "cargaNumber": {
+          "type": "string",
+          "description": "Código ou número da carga extraído da etiqueta (ex: M301128).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "loja": {
+          "type": "string",
+          "description": "Loja ou destino exibido na etiqueta (ex: LOJA 95).",
+          "maxLength": 80
+        },
+        "setor": {
+          "type": "string",
+          "description": "Setor ou operação da etiqueta (ex: SORTER).",
+          "maxLength": 80
+        },
+        "empresa": {
+          "type": "string",
+          "description": "Empresa emissora da etiqueta.",
+          "maxLength": 100
+        },
+        "labelTimestamp": {
+          "type": "string",
+          "description": "Data e hora impressas na etiqueta.",
+          "maxLength": 40
+        },
+        "notes": {
+          "type": "string",
+          "description": "Observações adicionais do conferente.",
+          "maxLength": 240
+        },
+        "hasLocalPhoto": {
+          "type": "boolean",
+          "description": "Indica se há foto armazenada localmente para esta etiqueta."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo de criação no servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo de atualização no servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "dateKey",
+        "orderIndex",
+        "cargaNumber",
+        "loja",
+        "setor",
+        "empresa",
+        "labelTimestamp",
+        "notes",
+        "hasLocalPhoto",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/labelDays/{dateKey}": {
+      "schema": { "$ref": "#/entities/LabelDay" },
+      "description": "Resumo diário de etiquetas conferidas por usuário e data."
+    },
+    "/users/{userId}/labelDays/{dateKey}/labels/{labelId}": {
+      "schema": { "$ref": "#/entities/LabelEntry" },
+      "description": "Lista ordenada de etiquetas conferidas em determinada data."
+    }
+  }
+}
